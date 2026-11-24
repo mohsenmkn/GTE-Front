@@ -66,13 +66,13 @@
       <div class="section-heading">
         <div>
           <h2>{{ section === 'personnel' ? 'فهرست پرسنل' : section === 'attendance' ? 'کنترل تردد' : 'سلسله‌مراتب سازمانی' }}</h2>
-          <p>{{ section === 'personnel' ? 'فهرست صفحه‌بندی‌شده با فیلترهای اختیاری.' : section === 'attendance' ? 'وضعیت امروز هر کد پرسنلی، فقط به‌صورت حاضر یا غایب.' : 'دریافت درخت واحدها، سمت‌ها و کارکنان.' }}</p>
+          <p>{{ section === 'personnel' ? 'فهرست صفحه‌بندی‌شده با فیلترهای اختیاری.' : section === 'attendance' ? 'دریافت سلسله‌مراتب و آخرین ساعت تردد پرسنل برای تاریخ انتخابی.' : 'دریافت درخت واحدها، سمت‌ها و کارکنان.' }}</p>
         </div>
         <span class="scope-chip">{{ requiredAbility }}</span>
       </div>
       <div class="doc-row"><span>نشانی</span><code dir="ltr">{{ endpoint }}</code></div>
       <div v-if="section === 'personnel'" class="doc-row"><span>پارامترهای اختیاری</span><p><code>search</code>، <code>unit_id</code>، <code>employee_type</code>، <code>is_active</code> و <code>per_page</code> (۱ تا ۱۰۰)</p></div>
-      <div v-if="section === 'attendance'" class="doc-row"><span>خروجی</span><p>تاریخ جاری شمسی و فهرست رکوردهای دارای دو فیلد <code>personnel_code</code> و <code>status</code>. مقدار وضعیت <code>present</code> یا <code>absent</code> است. پارامتر لازم نیست.</p></div>
+      <div v-if="section === 'attendance'" class="doc-row"><span>پارامترها و خروجی</span><p><code>date</code> الزامی و با قالب شمسی <code>YYYY/MM/DD</code> است. <code>personnel_code</code> اختیاری است؛ با ارسال آن فقط همان پرسنل برمی‌گردد و بدون آن، همه پرسنل دارای تردد آن روز برگردانده می‌شوند. خروجی شامل تاریخ، کد پرسنلی، مسیر سلسله‌مراتب و آخرین ساعت تردد است.</p></div>
       <div class="doc-row"><span>احراز هویت</span><p>درخواست را با هدر <code dir="ltr">Authorization: Bearer YOUR_TOKEN</code> ارسال کنید.</p></div>
       <h3>نمونه درخواست</h3>
       <pre dir="ltr"><code>{{ curlExample }}</code></pre>
@@ -92,7 +92,7 @@ const title = computed(() => ({ clients: 'مدیریت دسترسی‌ها', per
 const apiBase = (import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api/v1`).replace(/\/$/, '')
 const endpoint = computed(() => `${apiBase}/external/hr/${({ personnel: 'employees', hierarchy: 'org-chart', attendance: 'attendance' })[section.value]}`)
 const requiredAbility = computed(() => ({ personnel: 'hr:employees:read', hierarchy: 'hr:hierarchy:read', attendance: 'hr:attendance:read' })[section.value])
-const curlExample = computed(() => `curl -H "Accept: application/json" -H "Authorization: Bearer YOUR_TOKEN" "${endpoint.value}${section.value === 'personnel' ? '?per_page=25&unit_id=1' : ''}"`)
+const curlExample = computed(() => `curl -H "Accept: application/json" -H "Authorization: Bearer YOUR_TOKEN" "${endpoint.value}${section.value === 'personnel' ? '?per_page=25&unit_id=1' : section.value === 'attendance' ? '?date=1404/09/01&personnel_code=12345' : ''}"`)
 const clients = ref([])
 const loading = ref(false)
 const saving = ref(false)
