@@ -32,7 +32,14 @@
           <label><input v-model="form.abilities" type="checkbox" value="hr:hierarchy:read" /> خواندن سلسله‌مراتب سازمانی</label>
           <label><input v-model="form.abilities" type="checkbox" value="hr:attendance:read" /> خواندن اطلاعات کنترل تردد</label>
         </div>
-        <button class="primary-button" type="submit" :disabled="saving || !form.abilities.length">
+        <label v-if="form.abilities.includes('hr:attendance:read')" class="field unit-field">
+          <span>واحدهای مجاز کنترل تردد</span>
+          <select v-model="form.unit_ids" multiple size="7" required aria-describedby="unit-scope-help">
+            <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ '　'.repeat(Math.max(0, unit.level - 1)) }}{{ unit.title }}</option>
+          </select>
+          <small id="unit-scope-help">با انتخاب هر واحد، پرسنل همان واحد و تمام زیرمجموعه‌های فعال آن در دسترس خواهند بود. برای انتخاب چند واحد، کلید Ctrl را نگه دارید.</small>
+        </label>
+        <button class="primary-button" type="submit" :disabled="saving || !form.abilities.length || (form.abilities.includes('hr:attendance:read') && !form.unit_ids.length)">
           {{ saving ? 'در حال صدور…' : 'صدور توکن' }}
         </button>
       </form>
@@ -52,7 +59,7 @@
           <tbody>
             <tr v-for="client in clients" :key="client.id">
               <td>{{ client.name.replace(/^api-management:/, '') }}</td>
-              <td><span v-for="scope in client.abilities" :key="scope" class="scope-chip">{{ scopeLabel(scope) }}</span></td>
+              <td><span v-for="scope in client.abilities.filter((item) => !item.startsWith('hr:attendance:unit:'))" :key="scope" class="scope-chip">{{ scopeLabel(scope) }}</span><span v-for="unitId in client.unit_ids || []" :key="`unit-${unitId}`" class="scope-chip">{{ unitTitle(unitId) }}</span></td>
               <td>{{ formatDate(client.last_used_at) }}</td>
               <td>{{ formatDate(client.expires_at) }}</td>
               <td><button class="revoke-button" type="button" @click="revokeClient(client)">لغو دسترسی</button></td>
@@ -94,20 +101,26 @@ const endpoint = computed(() => `${apiBase}/external/hr/${({ personnel: 'employe
 const requiredAbility = computed(() => ({ personnel: 'hr:employees:read', hierarchy: 'hr:hierarchy:read', attendance: 'hr:attendance:read' })[section.value])
 const curlExample = computed(() => `curl -H "Accept: application/json" -H "Authorization: Bearer YOUR_TOKEN" "${endpoint.value}${section.value === 'personnel' ? '?per_page=25&unit_id=1' : section.value === 'attendance' ? '?date=1404/09/01&personnel_code=12345' : ''}"`)
 const clients = ref([])
+const units = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 const newToken = ref('')
-const form = reactive({ name: '', abilities: [], expires_at: '' })
+const form = reactive({ name: '', abilities: [], unit_ids: [], expires_at: '' })
 
-const scopeLabel = (scope) => scope === 'hr:employees:read' ? 'پرسنل' : scope === 'hr:hierarchy:read' ? 'سلسله‌مراتب' : scope
+const scopeLabel = (scope) => scope === 'hr:employees:read' ? 'پرسنل' : scope === 'hr:hierarchy:read' ? 'سلسله‌مراتب' : scope === 'hr:attendance:read' ? 'کنترل تردد' : scope
+const unitTitle = (id) => units.value.find((unit) => unit.id === id)?.title || `واحد ${id}`
 const formatDate = (value) => value ? new Date(value).toLocaleString('fa-IR') : '—'
 
 async function loadClients() {
   if (section.value !== 'clients') return
   loading.value = true
   error.value = ''
-  try { clients.value = await apiManagementService.listClients() }
+  try {
+    const [clientList, unitList] = await Promise.all([apiManagementService.listClients(), apiManagementService.listUnits()])
+    clients.value = clientList
+    units.value = unitList
+  }
   catch { error.value = 'دریافت فهرست دسترسی‌ها ناموفق بود.' }
   finally { loading.value = false }
 }
@@ -118,6 +131,7 @@ async function createClient() {
   newToken.value = ''
   try {
     const payload = { name: form.name, abilities: form.abilities }
+    if (form.abilities.includes('hr:attendance:read')) payload.unit_ids = form.unit_ids
     if (form.expires_at) {
       const expiryAtEndOfDay = new Date(`${form.expires_at}T23:59:59`)
       payload.expires_at = expiryAtEndOfDay.toISOString()
@@ -126,6 +140,7 @@ async function createClient() {
     newToken.value = result.token
     form.name = ''
     form.abilities = []
+    form.unit_ids = []
     form.expires_at = ''
     await loadClients()
   } catch { error.value = 'صدور توکن انجام نشد. مجوزها و اطلاعات واردشده را بررسی کنید.' }

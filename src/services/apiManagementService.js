@@ -5,6 +5,10 @@ const apiManagementService = {
         const { data } = await api.get('api-management/clients')
         return data.clients ?? []
     },
+    async listUnits() {
+        const { data } = await api.get('api-management/units')
+        return data.units ?? []
+    },
     async createClient(payload) {
         const { data } = await api.post('api-management/clients', payload)
         return data
